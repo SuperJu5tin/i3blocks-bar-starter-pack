@@ -1,0 +1,11 @@
+# Local archives and scratch output
+*.tar.gz
+*.sha256
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Editor/OS junk
+.DS_Store
+*.swp

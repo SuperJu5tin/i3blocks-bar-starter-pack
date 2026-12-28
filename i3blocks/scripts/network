@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$SCRIPT_DIR/lib.sh"
+
+ip_cmd="${IP_CMD:-$(command -v ip 2>/dev/null || true)}"
+iface=''
+if [[ -n "$ip_cmd" && -x "$ip_cmd" ]]; then
+    iface=$("$ip_cmd" route show default 2>/dev/null | awk 'NR==1 {print $5}') || iface=''
+fi
+if [[ -z "$iface" ]]; then printf '󰈀 offline\n'; exit 0; fi
+
+rx="$ib_sys_root/class/net/$iface/statistics/rx_bytes"
+tx="$ib_sys_root/class/net/$iface/statistics/tx_bytes"
+if [[ ! -r "$rx" || ! -r "$tx" ]]; then printf '󰈀 offline\n'; exit 0; fi
+
+now=$(date +%s); r=$(<"$rx"); t=$(<"$tx")
+ib_mkdir_runtime
+state="$ib_runtime/network-$iface"
+old_now=0; old_r=0; old_t=0
+if [[ -r "$state" ]]; then read -r old_now old_r old_t < "$state" || true; fi
+printf '%s %s %s\n' "$now" "$r" "$t" > "$state"
+
+down=0; up=0
+if (( now > old_now && r >= old_r && t >= old_t)); then
+    down=$(( (r-old_r)/(now-old_now)))
+    up=$(( (t-old_t)/(now-old_now)))
+fi
+printf '󰈀 ⇣ %s | ⇡ %s  \n' "$(ib_fmt_bytes "$down")" "$(ib_fmt_bytes "$up")"

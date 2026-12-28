@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$SCRIPT_DIR/lib.sh"
+
+busy=''; temp=''
+
+# AMD and Intel GPUs expose utilization through DRM sysfs.
+for card in "$ib_sys_root"/class/drm/card[0-9]*; do
+    [[ -d "$card" ]] || continue
+    dev="$card/device"
+    if [[ -r "$dev/gpu_busy_percent" ]]; then
+        value=$(<"$dev/gpu_busy_percent")
+        if [[ "$value" =~ ^[0-9]+$ ]]; then busy="$value"; fi
+        for hw in "$dev"/hwmon/hwmon*; do
+            [[ -r "$hw/temp1_input" ]] || continue
+            value=$(<"$hw/temp1_input")
+            if [[ "$value" =~ ^[0-9]+$ ]]; then temp=$((value/1000)); break; fi
+        done
+        [[ -n "$busy" ]] && break
+    fi
+done
+
+# NVIDIA: prefer sysfs when available, fall back to nvidia-smi if installed.
+if [[ -z "$busy" ]] && command -v nvidia-smi >/dev/null 2>&1; then
+    detected=$(nvidia-smi --query-gpu=utilization.gpu,temperature.gpu --format=csv,noheader,nounits 2>/dev/null | head -n1 || true)
+    if [[ "$detected" =~ ^[[:space:]]*([0-9]+)[[:space:]]*,[[:space:]]*([0-9]+) ]]; then
+        busy="${BASH_REMATCH[1]}"; temp="${BASH_REMATCH[2]}"
+    fi
+fi
+
+[[ -n "$busy" ]] || exit 0
+(( busy < 0 )) && busy=0; (( busy > 100 )) && busy=100
+
+if [[ -n "$temp" ]]; then
+    if (( temp >= 85)); then color='#FF0000'
+    elif (( temp >= 70)); then color='#ffb52a'
+    else color=''; fi
+    if [[ -n "$color" ]]; then
+        printf '󰢮 %s%% | %s°C  \n\n%s\n' "$busy" "$temp" "$color"
+    else
+        printf '󰢮 %s%% | %s°C  \n' "$busy" "$temp"
+    fi
+else
+    printf '󰢮 %s%%  \n' "$busy"
+fi

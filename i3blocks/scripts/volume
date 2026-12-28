@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$SCRIPT_DIR/lib.sh"
+
+sink=''; description='n/a'; muted='unknown'; volume='n/a'
+
+if command -v pamixer >/dev/null 2>&1; then
+    value=$(pamixer --get-volume 2>/dev/null || true)
+    [[ "$value" =~ ^[0-9]+$ ]] && volume="$value"
+    value=$(pamixer --get-mute 2>/dev/null || true)
+    [[ "$value" == true || "$value" == false ]] && muted="$value"
+fi
+
+if command -v pactl >/dev/null 2>&1; then
+    sink=$(pactl get-default-sink 2>/dev/null || true)
+    if [[ -n "$sink" ]]; then
+        desc=$(pactl list sinks 2>/dev/null | awk -v sink="$sink" '$1 == "Name:" {current=$2} current == sink && /^[[:space:]]*Description:/ {sub(/^[[:space:]]*Description:[[:space:]]*/, ""); print; exit}')
+        [[ -n "$desc" ]] && description="$desc"
+    fi
+fi
+
+if [[ "$volume" == n/a ]]; then
+    printf '󰕾 n/a\n'
+    exit 0
+fi
+
+escaped=$(ib_pango_escape "$description")
+if [[ "$muted" == true ]]; then
+    if [[ "$sink" == bluez_output.* ]]; then
+        printf '<span foreground="#FF5555">󰖁</span> | <span foreground="#268bd2">%s</span>  \n' "$escaped"
+    else
+        printf '<span foreground="#FF5555">󰖁</span>  \n'
+    fi
+elif [[ "$sink" == bluez_output.* ]]; then
+    printf '󰕾 %s%% | <span foreground="#268bd2">%s</span>  \n' "$volume" "$escaped"
+else
+    printf '󰕾 %s%% | %s  \n' "$volume" "$escaped"
+fi

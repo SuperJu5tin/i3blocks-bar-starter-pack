@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+source "$SCRIPT_DIR/lib.sh"
+
+media_center_script="$SCRIPT_DIR/media_center"
+
+# A media center block is only present when MPRIS exposes an active player.
+if [[ -x "$SCRIPT_DIR/media" ]]; then
+    media=$("$SCRIPT_DIR/media" 2>/dev/null || true)
+else
+    media=''
+fi
+
+if [[ -z "$media" ]]; then
+    printf '\n'
+    exit 0
+fi
+
+max=48
+if (( ${#media} > max)); then
+    media="${media:0:max-1}…"
+fi
+printf '%s  \n' "$(ib_pango_escape "$media")"
