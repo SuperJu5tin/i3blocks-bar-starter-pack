@@ -68,7 +68,11 @@ def main() -> int:
     _, out, _ = run('volume', {'PATH': f'{shims}:/usr/bin:/bin'})
     check('Missing audio tools fall back safely', out, '󰕾 n/a')
 
-    _, out, _ = run('media', {'PATH': '/usr/bin:/bin', 'HOME': '/tmp/no-such-home'})
+    no_player_path = Path(tempfile.mkdtemp())
+    playerctl = no_player_path / 'playerctl'
+    playerctl.write_text('#!/bin/sh\nexit 127\n')
+    playerctl.chmod(0o755)
+    _, out, _ = run('media', {'PATH': f'{no_player_path}:/usr/bin:/bin', 'HOME': '/tmp/no-such-home'})
     check('Missing media player hides output', out, '')
 
     _, out, _ = run('network', {'PATH': '/usr/bin:/bin', 'IP_CMD': '/bin/false', 'SYS_ROOT': '/nonexistent/sys'})

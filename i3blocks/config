@@ -14,6 +14,13 @@ align=center
 separator=false
 separator_block_width=0
 
+[battery]
+interval=10
+markup=pango
+
+[network]
+interval=2
+
 [volume]
 interval=2
 signal=10
@@ -22,13 +29,10 @@ markup=pango
 [cpu]
 interval=2
 
-[ram]
-interval=2
-
 [gpu]
 interval=5
 
-[network]
+[ram]
 interval=2
 
 [clock]
